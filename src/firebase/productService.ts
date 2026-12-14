@@ -70,8 +70,11 @@ export async function uploadProductImageToStorage(
   _productId: string
 ): Promise<string> {
   try {
-    // Quickly compress image to lightweight web format (~30-50 KB)
-    const optimizedImage = await compressAndResizeImage(fileOrBase64, 800, 0.80);
+    // Quickly compress image to lightweight web format (~30-80 KB)
+    let optimizedImage = await compressAndResizeImage(fileOrBase64, 800, 0.80);
+    if (optimizedImage.startsWith('data:image/') && optimizedImage.length > 650000) {
+      optimizedImage = await compressAndResizeImage(optimizedImage, 600, 0.65);
+    }
     return optimizedImage;
   } catch (error) {
     console.error('Failed to process image upload:', error);
@@ -82,9 +85,9 @@ export async function uploadProductImageToStorage(
 // Ensure clean product object for Firestore (strip undefined, validate numeric fields)
 function sanitizeProductForFirestore(product: Product): Record<string, any> {
   const clean: Record<string, any> = {
-    id: String(product.id || `prod-${Date.now()}`),
-    name: String(product.name || '').trim(),
-    category: String(product.category || 'Other Accessories'),
+    id: String(product.id || `prod-${Date.now()}`).slice(0, 128),
+    name: String(product.name || '').trim().slice(0, 250),
+    category: String(product.category || 'Other Accessories').slice(0, 100),
     brand: String(product.brand || 'STS').trim(),
     price: Number(product.price) || 0,
     priceType: product.priceType || (product.isContactForPrice ? 'contact' : 'fixed'),

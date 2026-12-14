@@ -511,12 +511,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       } as Product;
 
       // 2. Persist directly to Firebase Firestore (<150ms)
-      try {
-        await saveProductToFirestore(savedProd);
-        console.log('Product permanently saved to Firebase Firestore!');
-      } catch (fsErr) {
-        console.warn('Direct Firestore save note:', fsErr);
-      }
+      await saveProductToFirestore(savedProd);
+      console.log('Product permanently saved to Firebase Firestore!');
 
       // 3. Immediately update UI state and close modal (<50ms)
       setProducts(prev => {
@@ -640,16 +636,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleToggleProductActive = async (p: Product) => {
     try {
       const newStatus = !p.isActive;
-      const res = await fetch(`/api/admin/products/${p.id}`, {
+      await saveProductToFirestore({ ...p, isActive: newStatus });
+
+      fetch(`/api/admin/products/${p.id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({ isActive: newStatus })
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error);
+      }).catch(err => console.warn('Background backend toggle sync note:', err));
 
       setProducts(prev => {
         const next = prev.map(item => item.id === p.id ? { ...item, isActive: newStatus } : item);

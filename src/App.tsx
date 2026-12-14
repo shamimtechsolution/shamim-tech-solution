@@ -153,6 +153,8 @@ export default function App() {
   const [isCustomerProfileOpen, setIsCustomerProfileOpen] = useState(false);
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
 
+  const firestoreProductsLoadedRef = React.useRef(false);
+
   // Load public data from live Express backend with localStorage persistence
   const loadPublicData = useCallback(async (skipProductsOverwrite = false) => {
     try {
@@ -166,7 +168,7 @@ export default function App() {
 
       if (res.ok && contentType.includes('application/json')) {
         const data = await res.json();
-        if (!skipProductsOverwrite && data.products && Array.isArray(data.products) && data.products.length > 0) {
+        if (!skipProductsOverwrite && !firestoreProductsLoadedRef.current && data.products && Array.isArray(data.products) && data.products.length > 0) {
           setProducts(data.products);
           try {
             localStorage.setItem('sts_custom_products', JSON.stringify(data.products));
@@ -181,7 +183,7 @@ export default function App() {
         if (data.siteContent) {
           setSiteContent(data.siteContent);
         }
-      } else if (!skipProductsOverwrite) {
+      } else if (!skipProductsOverwrite && !firestoreProductsLoadedRef.current) {
         const stored = localStorage.getItem('sts_custom_products');
         if (stored) {
           const parsed = JSON.parse(stored);
@@ -190,7 +192,7 @@ export default function App() {
       }
     } catch (err) {
       console.warn('Backend public data fetch note: using local fallback defaults.', err);
-      if (!skipProductsOverwrite) {
+      if (!skipProductsOverwrite && !firestoreProductsLoadedRef.current) {
         const stored = localStorage.getItem('sts_custom_products');
         if (stored) {
           try {
@@ -208,6 +210,7 @@ export default function App() {
     getProductsFromFirestore()
       .then(items => {
         if (items && items.length > 0) {
+          firestoreProductsLoadedRef.current = true;
           setProducts(items);
           try {
             localStorage.setItem('sts_custom_products', JSON.stringify(items));
@@ -228,6 +231,7 @@ export default function App() {
       unsubscribe = subscribeToProducts(
         firestoreProducts => {
           if (firestoreProducts && firestoreProducts.length > 0) {
+            firestoreProductsLoadedRef.current = true;
             setProducts(firestoreProducts);
             try {
               localStorage.setItem('sts_custom_products', JSON.stringify(firestoreProducts));
@@ -262,6 +266,7 @@ export default function App() {
       getProductsFromFirestore()
         .then(items => {
           if (items && items.length > 0) {
+            firestoreProductsLoadedRef.current = true;
             setProducts(items);
             try {
               localStorage.setItem('sts_custom_products', JSON.stringify(items));
@@ -328,7 +333,7 @@ export default function App() {
       }
     });
 
-    loadPublicData();
+    loadPublicData(true);
   }, [loadPublicData]);
 
   // Synchronize route between browser URL (/admin, #admin, /service-area/:district, /services/:slug, /products/:slug) and application state
@@ -884,7 +889,7 @@ export default function App() {
           adminUser={adminUser || { username: 'admin', email: 'shamimtech2020@gmail.com', role: 'Super Admin' }}
           onLogout={handleAdminLogout}
           onClose={navigateToPublicSite}
-          onDataUpdated={loadPublicData}
+          onDataUpdated={() => loadPublicData(true)}
         />
       );
     }
